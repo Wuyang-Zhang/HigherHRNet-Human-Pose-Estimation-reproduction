@@ -25,7 +25,6 @@ from tqdm import tqdm
 
 import _init_paths
 import models
-
 from config import cfg
 from config import check_config
 from config import update_config
@@ -41,6 +40,21 @@ from utils.vis import save_valid_image
 from utils.transforms import resize_align_multi_scale
 from utils.transforms import get_final_preds
 from utils.transforms import get_multi_scale_size
+# from lib.config import cfg
+# from lib.config import check_config
+# from lib.config import update_config
+# from lib.core.inference import get_multi_stage_outputs
+# from lib.core.inference import aggregate_results
+# from lib.core.group import HeatmapParser
+# from lib.dataset import make_test_dataloader
+# from lib.fp16_utils.fp16util import network_to_half
+# from lib.utils.utils import create_logger
+# from lib.utils.utils import get_model_summary
+# from lib.utils.vis import save_debug_images
+# from lib.utils.vis import save_valid_image
+# from lib.utils.transforms import resize_align_multi_scale
+# from lib.utils.transforms import get_final_preds
+# from lib.utils.transforms import get_multi_scale_size
 
 torch.multiprocessing.set_sharing_strategy('file_system')
 
@@ -50,6 +64,7 @@ def parse_args():
     # general
     parser.add_argument('--cfg',
                         help='experiment configure file name',
+                        # default="experiments/coco/higher_hrnet/w32_512_adam_lr1e-3.yaml",
                         required=True,
                         type=str)
 

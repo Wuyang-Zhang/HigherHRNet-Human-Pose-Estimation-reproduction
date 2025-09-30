@@ -144,9 +144,10 @@ git revert 785e70d269a554b2ba29daf137354103221f479e --no-edit
 # On branch master
 # Your branch is up to date with 'origin/master'.
 # nothing to commit, working tree clean
-#--------
-#  这次 revert 没有产生任何变更——要么这条提交早就被回滚/合并修复了，要么当前代码和“回退后的状态”本来就一致。所以 Git 没东西可提交。
-# 可以跳过这步，直接编译安装
+#----------------------------------------
+# This “reverting” didn't produce any changes—either the commit had already been rolled back/merged, or the current code was already consistent with the "reverted state." So Git has nothing to commit.
+# You can skip this step and compile and install directly
+#--------------verify---------------------------
 # $ grep -n "stats\[8\]" crowdpose-# api/PythonAPI/crowdposetools/cocoeval.py
 # grep -n "stats\[9\]" crowdpose-api/PythonAPI/crowdposetools/cocoeval.py
 # grep -n "stats\[10\]" crowdpose-api/PythonAPI/crowdposetools/cocoeval.py
@@ -156,22 +157,21 @@ git revert 785e70d269a554b2ba29daf137354103221f479e --no-edit
 # 544:            stats[9] = _summarize(-1, maxDets=20,
 # 525:            stats[10] = _summarize(0, areaRng='medium',
 # 546:            stats[10]=_summarize(-1, maxDets=20,
-# 如果看到是 = _summarize(1, ... → 说明 还没回退（还是 1）。
-# 如果已经是 = _summarize(-1, ... → 说明 已回退 。
-
+# If you see = _summarize(1, ... →Description: Not rolled back yet (still 1).
+# If you see = _summarize(-1, ... → Description Rolled back 。
+#------------------------------------------
 pip install -U pip setuptools wheel cython numpy
 python setup.py build_ext --inplace
 pip install -e .
 ```
-
 
 ```bash
 conda init powershell
 # No action taken.
 
 # powershell
-# # C:\Users\Administrator\Documents\WindowsPowerShell\profile.ps1，# 因为在此系统上禁止运行脚本。有关详细信
-# PowerShell 的执行策略拦住了脚本（包括你的 profile.ps1）
+# C:\Users\Administrator\Documents\WindowsPowerShell\profile.ps1，# Because running scripts is prohibited on this system. For more information, see the following:
+# PowerShell's execution policy blocks scripts (including your profile.ps1 file).
 
 
 Get-ExecutionPolicy -List Scope   
@@ -182,12 +182,12 @@ Get-ExecutionPolicy -List Scope
 #       Process       Undefined
 #   CurrentUser       Undefined
 #  LocalMachine       Undefined
-# 所有作用域都是 Undefined，等价于 默认=Restricted（禁止运行脚本）
+# All scopes are Undefined, which is equivalent to Default = Restricted (disable running scripts)
 
-# 只放开“当前用户” 
-# 只对当前用户放宽到 RemoteSigned（本机脚本可运行，下载的需签名或 Unblock）
+# Only extend it to RemoteSigned for the current user (local scripts can run, downloaded scripts must be signed or unblocked)
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
-Get-ExecutionPolicy -List      # 看看当前策略 应看到 CurrentUser=RemoteSigned
+Get-ExecutionPolicy -List      # Looking at the current policy you should see
+# CurrentUser=RemoteSigned
 #        Scope ExecutionPolicy
 #        ----- ---------------
 #MachinePolicy       Undefined
@@ -283,6 +283,36 @@ ${POSE_ROOT}
 
 After downloading data, run `python tools/crowdpose_concat_train_val.py` under `${POSE_ROOT}` to create trainval set.
 
+Since the coco dataset file is too large, testing and verification are very troublesome. Therefore, you can use `data\split_coco_kpts.py` to reduce the dataset and rename it after obtaining it.Divide person_keypoints_val2017.json into 10 parts, 4 of which are used for training and 1 for verification
+
+Both **COCO Keypoints** and **CrowdPose** are multi-person pose datasets, but they target different scenarios—COCO is large and general with relatively low crowding, while CrowdPose focuses on **crowded/occluded** scenes, with a more uniformly distributed crowd level and a different keypoint definition.
+
+#### Main differences
+
+- **Number of keypoints**
+  - COCO: **17** keypoints per person (standard COCO person keypoints).
+  - CrowdPose: **14** keypoints per person (re-annotated with a unified scheme).
+- **Dataset scale and splits**
+  - COCO Keypoints: Train has roughly **~150k** person instances; test has **~80k** (based on the COCO 2017 person keypoints subset).
+  - CrowdPose: **20k images / 80k persons**; official splits are **train 10k / val 2k / test 8k**. In your README, you also generate a **trainval** set via a script.
+- **Scene characteristics (crowding/occlusion)**
+  - COCO: Mostly **non-crowded** scenarios; crowd levels are generally low.
+  - CrowdPose: Introduces a **Crowd Index** and **uniformly covers 0–1** crowding levels, emphasizing multi-person overlap and occlusion. Results are additionally reported for **easy / medium / hard** subsets (based on the Crowd Index).
+- **Evaluation metrics**
+  - Both use **AP/AR under OKS** (e.g., mAP @ 0.50:0.95). CrowdPose also reports by crowding difficulty (easy/medium/hard).
+- **Directory layout and annotation filenames**
+  - COCO:
+    - Annotations: `annotations/person_keypoints_train2017.json`, `person_keypoints_val2017.json`
+    - Images: `images/train2017`, `images/val2017`
+  - CrowdPose:
+    - Annotations: `json/crowdpose_train.json`, `crowdpose_val.json`, `crowdpose_test.json`, and a generated `crowdpose_trainval.json` (created by `tools/crowdpose_concat_train_val.py`)
+    - Images placed directly under `images/`
+
+#### When to use which?
+
+- For **general** multi-person pose estimation or benchmarking with mainstream work: start with **COCO Keypoints** (baseline, pretraining).
+- For robustness in **crowded/occluded** conditions and grouping challenges: use **CrowdPose** for supplementary evaluation or fine-tuning.
+
 ### Training and Testing
 
 #### Testing on COCO val2017 dataset using model zoo's models ([GoogleDrive](https://drive.google.com/drive/folders/1X9-TzWpwbX2zQf2To8lB-ZQHMYviYYh6?usp=sharing))
@@ -290,9 +320,46 @@ After downloading data, run `python tools/crowdpose_concat_train_val.py` under `
 For single-scale testing:
 
 ```
-python tools/valid.py \
-    --cfg experiments/coco/higher_hrnet/w32_512_adam_lr1e-3.yaml \
-    TEST.MODEL_FILE models/pytorch/pose_coco/pose_higher_hrnet_w32_512.pth
+python tools/valid.py  --cfg experiments/coco/higher_hrnet/w32_512_adam_lr1e-3.yaml   TEST.MODEL_FILE models/pytorch/pose_coco/pose_higher_hrnet_w32_512.pth
+```
+
+Adapt to different environments：
+
+```
+# To solve the problem ：ModuleNotFoundError: No module named 'lib'
+$env:PYTHONPATH = (Get-Location).Path + ";" + (Get-Location).Path + "\lib"
+python tools/valid.py --cfg experiments/coco/higher_hrnet/w32_512_adam_lr1e-3.yaml TEST.MODEL_FILE models/pytorch/pose_coco/pose_higher_hrnet_w32_512.pth
+
+```
+
+You may encounter this problem ：`ModuleNotFoundError: No module named 'crowdposetools'` .
+ The Python module search path (`sys.path`) does not include the directory where your compiled `crowdposetools` lives (typically `lib/CrowdPose/crowdpose-api/PythonAPI/`).
+ **Fix:** Add that directory to `sys.path` in `tools/_init_paths.py`, and make sure every script **imports `_init_paths` as the very first line**. Otherwise, subsequent `import crowdposetools` will still fail.
+ **Note:** The compiled `.pyd/.so` must match your Python version (e.g., `*_cp37*.pyd` requires Python 3.7). Alternatively, run `pip install -e lib/CrowdPose/crowdpose-api/PythonAPI` to install the package in editable mode and avoid manual path edits.
+
+Minimal `_init_paths.py` snippet:
+
+```python
+# tools/_init_paths.py
+import os.path as osp, sys
+
+def _add(p):
+    p = osp.abspath(p)
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+_this = osp.dirname(osp.abspath(__file__))
+_root = osp.abspath(osp.join(_this, '..'))
+_add(_root)                                     # project root
+_add(osp.join(_root, 'lib'))                    # lib/
+_add(osp.join(_root, 'lib','CrowdPose','crowdpose-api','PythonAPI'))  # crowdposetools layer
+```
+
+In your scripts (put this at the very top):
+
+```python
+import _init_paths
+import crowdposetools  # will import successfully
 ```
 
 By default, we use horizontal flip. To test without flip:
